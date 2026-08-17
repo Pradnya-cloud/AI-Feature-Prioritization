@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PrioritizeAI &mdash; Feature Prioritization Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root{
+    --bg:#F5F6FA; --surface:#FFFFFF; --surface-2:#FAFBFD;
+    --ink:#12141C; --ink-2:#4B4F5C; --ink-3:#8A8F9C;
+    --line:#E4E6EE;
+    --indigo:#4F46E5; --indigo-d:#3730A3; --indigo-l:#EEF0FF;
+    --teal:#0D9488; --teal-l:#E7F7F5;
+    --amber:#B45309; --amber-l:#FEF3E2;
+    --red:#B91C1C; --red-l:#FDECEC;
+    --green:#15803D; --green-l:#EAF7EE;
+    --gray-l:#EFF0F4;
+    --radius:12px;
+    --shadow:0 1px 2px rgba(16,17,28,.04), 0 4px 16px rgba(16,17,28,.05);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:'Inter',sans-serif; -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:'JetBrains Mono',monospace;}
+  .wrap{max-width:1320px; margin:0 auto; padding:28px 32px 80px;}
+
+  /* header */
+  .topbar{display:flex; align-items:center; justify-content:space-between; margin-bottom:28px; flex-wrap:wrap; gap:16px;}
+  .brand{display:flex; align-items:center; gap:12px;}
+  .brand-mark{width:38px; height:38px; border-radius:10px; background:linear-gradient(160deg,var(--indigo),var(--indigo-d)); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:15px;}
+  .brand h1{font-size:17px; font-weight:700; margin:0; letter-spacing:-.01em;}
+  .brand p{margin:0; font-size:12.5px; color:var(--ink-3);}
+  .topbar-tag{font-size:12px; color:var(--ink-3); background:var(--surface); border:1px solid var(--line); padding:6px 12px; border-radius:20px;}
+
+  /* section headings */
+  .section-head{display:flex; align-items:baseline; justify-content:space-between; margin:40px 0 14px;}
+  .section-head h2{font-size:15px; font-weight:700; margin:0; letter-spacing:-.01em;}
+  .section-head .sub{font-size:12.5px; color:var(--ink-3);}
+  .eyebrow{font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--indigo); margin:0 0 4px;}
+
+  /* KPI grid */
+  .kpi-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:14px;}
+  .kpi{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:18px 18px 16px; box-shadow:var(--shadow);}
+  .kpi .label{font-size:11.5px; color:var(--ink-3); font-weight:600; text-transform:uppercase; letter-spacing:.03em; margin-bottom:10px;}
+  .kpi .value{font-size:26px; font-weight:800; letter-spacing:-.02em;}
+  .kpi .delta{font-size:11.5px; margin-top:6px; color:var(--ink-3);}
+
+  /* filter bar */
+  .filters{display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:12px 14px; box-shadow:var(--shadow);}
+  .filters label{font-size:11px; color:var(--ink-3); font-weight:600; text-transform:uppercase; letter-spacing:.03em; display:block; margin-bottom:4px;}
+  .filters select, .filters input[type=text]{
+    font-family:'Inter',sans-serif; font-size:13px; padding:7px 10px; border-radius:8px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink); min-width:150px;
+  }
+  .filters .reset{margin-left:auto; font-size:12.5px; color:var(--indigo); cursor:pointer; font-weight:600; background:none; border:none; padding:8px 4px;}
+  .filters .count{font-size:12px; color:var(--ink-3); margin-left:10px;}
+
+  /* two col grid */
+  .grid-2{display:grid; grid-template-columns:1.3fr 1fr; gap:16px; margin-top:16px;}
+  .grid-3{display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:16px;}
+  .card{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px; box-shadow:var(--shadow);}
+  .card h3{font-size:13.5px; font-weight:700; margin:0 0 2px;}
+  .card .card-sub{font-size:12px; color:var(--ink-3); margin:0 0 14px;}
+  .chart-box{position:relative; width:100%;}
+
+  /* table */
+  .table-card{overflow-x:auto;}
+  table{width:100%; border-collapse:collapse; font-size:12.5px;}
+  thead th{
+    text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-3);
+    border-bottom:1px solid var(--line); padding:8px 10px; font-weight:700; cursor:pointer; white-space:nowrap; user-select:none;
+  }
+  thead th:hover{color:var(--indigo);}
+  thead th.sorted::after{content:' \2193'; color:var(--indigo);}
+  tbody td{padding:9px 10px; border-bottom:1px solid var(--line); white-space:nowrap;}
+  tbody tr:hover{background:var(--surface-2);}
+  .feat-name{font-weight:600; color:var(--ink);}
+  .feat-id{color:var(--ink-3); font-size:11px;}
+
+  .pill{display:inline-block; padding:3px 9px; border-radius:20px; font-size:11px; font-weight:600; white-space:nowrap;}
+  .pill-must{background:var(--red-l); color:var(--red);}
+  .pill-should{background:var(--amber-l); color:var(--amber);}
+  .pill-could{background:var(--indigo-l); color:var(--indigo-d);}
+  .pill-wont{background:var(--gray-l); color:var(--ink-3);}
+  .pill-approved{background:var(--green-l); color:var(--green);}
+  .pill-next{background:var(--indigo-l); color:var(--indigo-d);}
+  .pill-review{background:var(--amber-l); color:var(--amber);}
+  .pill-deferred{background:var(--gray-l); color:var(--ink-2);}
+  .pill-rejected{background:var(--red-l); color:var(--red);}
+
+  .score-bar{display:flex; align-items:center; gap:8px;}
+  .score-bar .track{width:60px; height:6px; border-radius:4px; background:var(--gray-l); overflow:hidden;}
+  .score-bar .fill{height:100%; background:var(--indigo); border-radius:4px;}
+  .score-bar .num{font-weight:700; font-size:12px; min-width:30px;}
+
+  /* roadmap */
+  .roadmap-cols{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:16px;}
+  .rm-col{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden;}
+  .rm-col-head{padding:13px 16px; font-weight:700; font-size:12.5px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center;}
+  .rm-col-head .n{font-size:11px; font-weight:600; color:var(--ink-3); background:var(--gray-l); padding:2px 8px; border-radius:20px;}
+  .rm-q1 .rm-col-head{color:var(--red); border-top:3px solid var(--red);}
+  .rm-q2 .rm-col-head{color:var(--amber); border-top:3px solid var(--amber);}
+  .rm-q3 .rm-col-head{color:var(--indigo); border-top:3px solid var(--indigo);}
+  .rm-q4 .rm-col-head{color:var(--ink-3); border-top:3px solid var(--ink-3);}
+  .rm-body{padding:10px; max-height:420px; overflow-y:auto;}
+  .rm-item{padding:10px 12px; border-radius:9px; background:var(--surface-2); border:1px solid var(--line); margin-bottom:8px; font-size:12px;}
+  .rm-item .t{font-weight:600; margin-bottom:3px;}
+  .rm-item .s{color:var(--ink-3); font-size:11px;}
+
+  /* footer */
+  .footer{margin-top:50px; padding-top:20px; border-top:1px solid var(--line); font-size:12px; color:var(--ink-3); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;}
+
+  @media(max-width:1100px){
+    .kpi-grid{grid-template-columns:repeat(2,1fr);}
+    .grid-2, .grid-3{grid-template-columns:1fr;}
+    .roadmap-cols{grid-template-columns:repeat(2,1fr);}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">PA</div>
+      <div>
+        <h1>PrioritizeAI &mdash; Feature Prioritization Dashboard</h1>
+        <p>AI-assisted product backlog scoring for a B2B SaaS platform</p>
+      </div>
+    </div>
+    <div class="topbar-tag" id="lastUpdated">Backlog snapshot &middot; 101 feature requests</div>
+  </div>
+
+  <p class="eyebrow">Customer need &rarr; business value &rarr; feature priority &rarr; product decision &rarr; roadmap</p>
+
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <div class="section-head">
+    <div>
+      <h2>Filter the backlog</h2>
+      <div class="sub">Segment, source and MoSCoW filters apply to every chart and table below</div>
+    </div>
+  </div>
+  <div class="filters">
+    <div>
+      <label>Customer segment</label>
+      <select id="fSegment"><option value="">All segments</option></select>
+    </div>
+    <div>
+      <label>Request source</label>
+      <select id="fSource"><option value="">All sources</option></select>
+    </div>
+    <div>
+      <label>MoSCoW category</label>
+      <select id="fMoscow"><option value="">All categories</option></select>
+    </div>
+    <div>
+      <label>Search feature</label>
+      <input type="text" id="fSearch" placeholder="e.g. SSO, analytics, mobile">
+    </div>
+    <button class="reset" onclick="resetFilters()">Reset filters</button>
+    <span class="count" id="filterCount"></span>
+  </div>
+
+  <div class="section-head">
+    <div>
+      <h2>Impact vs. effort matrix</h2>
+      <div class="sub">Bubble size = number of customer requests &middot; color = MoSCoW category</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="chart-box" style="height:380px;">
+      <canvas id="matrixChart" role="img" aria-label="Scatter chart plotting customer impact score against development effort for every feature request"></canvas>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3>Top 15 features by RICE score</h3>
+      <p class="card-sub">Reach &times; Impact &times; Confidence &divide; Effort</p>
+      <div class="chart-box" style="height:360px;">
+        <canvas id="riceChart" role="img" aria-label="Horizontal bar chart of the top 15 features ranked by RICE score"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h3>AI priority score vs. final priority score</h3>
+      <p class="card-sub">Top 10 features, side by side</p>
+      <div class="chart-box" style="height:360px;">
+        <canvas id="aiVsFinalChart" role="img" aria-label="Bar chart comparing AI priority score and final priority score for the top 10 features"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <h3>Requests by source</h3>
+      <p class="card-sub">Where feature demand originates</p>
+      <div class="chart-box" style="height:230px;">
+        <canvas id="sourceChart" role="img" aria-label="Doughnut chart of feature requests grouped by request source"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h3>MoSCoW distribution</h3>
+      <p class="card-sub">Current backlog classification</p>
+      <div class="chart-box" style="height:230px;">
+        <canvas id="moscowChart" role="img" aria-label="Doughnut chart showing the count of features in each MoSCoW category"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Customer sentiment</h3>
+      <p class="card-sub">AI sentiment score across feedback, &minus;1 to +1</p>
+      <div class="chart-box" style="height:230px;">
+        <canvas id="sentimentChart" role="img" aria-label="Histogram of AI-derived customer sentiment scores across all feature requests"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-head">
+    <div>
+      <h2>AI-assisted feature ranking</h2>
+      <div class="sub">Sorted by final priority score &middot; click a column to re-sort &middot; AI ranks, the product manager decides</div>
+    </div>
+  </div>
+  <div class="card table-card">
+    <table id="rankTable">
+      <thead>
+        <tr>
+          <th data-key="id">ID</th>
+          <th data-key="name">Feature</th>
+          <th data-key="segment">Segment</th>
+          <th data-key="requests">Requests</th>
+          <th data-key="rice">RICE</th>
+          <th data-key="aiscore">AI score</th>
+          <th data-key="final" class="sorted">Final score</th>
+          <th data-key="moscow">MoSCoW</th>
+          <th data-key="kano">Kano</th>
+          <th data-key="decision">PM decision</th>
+          <th data-key="quarter">Roadmap</th>
+        </tr>
+      </thead>
+      <tbody id="rankBody"></tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <div>
+      <h2>Product roadmap</h2>
+      <div class="sub">Derived automatically from MoSCoW category &middot; product manager reviews before publishing</div>
+    </div>
+  </div>
+  <div class="roadmap-cols">
+    <div class="rm-col rm-q1">
+      <div class="rm-col-head"><span>Q1 &middot; Now</span><span class="n" id="cntQ1">0</span></div>
+      <div class="rm-body" id="colQ1"></div>
+    </div>
+    <div class="rm-col rm-q2">
+      <div class="rm-col-head"><span>Q2 &middot; Next</span><span class="n" id="cntQ2">0</span></div>
+      <div class="rm-body" id="colQ2"></div>
+    </div>
+    <div class="rm-col rm-q3">
+      <div class="rm-col-head"><span>Q3 &middot; Later</span><span class="n" id="cntQ3">0</span></div>
+      <div class="rm-body" id="colQ3"></div>
+    </div>
+    <div class="rm-col rm-q4">
+      <div class="rm-col-head"><span>Backlog</span><span class="n" id="cntQ4">0</span></div>
+      <div class="rm-body" id="colQ4"></div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>PrioritizeAI &middot; AI-Powered Product Feature Prioritization Framework</span>
+    <span>Sample data for demonstration &middot; scores are illustrative, not production analytics</span>
+  </div>
+
+</div>
+
+<script>
+const RAW = [{"id": "FR-001", "name": "Dark Mode", "desc": "Add a system-wide dark theme to reduce eye strain and match OS-level preferences.", "source": "Sales Team", "segment": "Enterprise", "requests": 382, "impact": 4.9, "bizval": 4.6, "revenue": 194061, "strategic": 2.8, "pain": 7.9, "effort": 13.5, "cost": 20304, "risk": 3, "confidence": 0.9, "reach": 4981, "rice": 189.3, "moscow": "Won't Have (Now)", "kano": "Delighter", "sentiment": -0.6, "demand": 6.8, "aiscore": 43.9, "final": 31.5, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "Under Review"}, {"id": "FR-002", "name": "AI Assistant (Chatbot)", "desc": "In-app conversational assistant that answers product questions and automates simple tasks.", "source": "Competitor Research", "segment": "Individual/Freemium", "requests": 145, "impact": 8.7, "bizval": 3, "revenue": 212240, "strategic": 3.3, "pain": 5.4, "effort": 7.4, "cost": 8288, "risk": 1.8, "confidence": 0.5, "reach": 2990, "rice": 529.3, "moscow": "Could Have", "kano": "Delighter", "sentiment": 0.21, "demand": 8.3, "aiscore": 48.275, "final": 33.9, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Backlog"}, {"id": "FR-003", "name": "Advanced Analytics Dashboard", "desc": "Deeper usage analytics with cohort analysis, funnels, and custom report builder.", "source": "Sales Team", "segment": "Mid-Market", "requests": 43, "impact": 6.9, "bizval": 8.8, "revenue": 163141, "strategic": 9.1, "pain": 4.9, "effort": 5.4, "cost": 5243, "risk": 3.6, "confidence": 0.5, "reach": 1957, "rice": 483.8, "moscow": "Should Have", "kano": "Performance", "sentiment": -0.24, "demand": 5.1, "aiscore": 51.5, "final": 49, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "Under Review"}, {"id": "FR-004", "name": "Native Mobile Application (iOS/Android)", "desc": "Full-featured native mobile app to replace the current mobile-web experience.", "source": "Management", "segment": "Startup", "requests": 110, "impact": 7.7, "bizval": 7.9, "revenue": 180187, "strategic": 7.2, "pain": 6.9, "effort": 4.9, "cost": 5635, "risk": 9.9, "confidence": 1, "reach": 4612, "rice": 988.3, "moscow": "Should Have", "kano": "Performance", "sentiment": -0.35, "demand": 7.9, "aiscore": 51.175, "final": 53.5, "decision": "Needs Further Research", "quarter": "Q2 (Next)", "status": "Under Review"}, {"id": "FR-005", "name": "WhatsApp Integration", "desc": "Send notifications, alerts, and reports to customers directly via WhatsApp Business API.", "source": "Customer", "segment": "Startup", "requests": 208, "impact": 4.9, "bizval": 4.5, "revenue": 248178, "strategic": 6.5, "pain": 7.7, "effort": 5.9, "cost": 8324, "risk": 5.1, "confidence": 0.7, "reach": 1193, "rice": 158.5, "moscow": "Won't Have (Now)", "kano": "Performance", "sentiment": 0.12, "demand": 3.4, "aiscore": 43.7, "final": 30.8, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "Backlog"}, {"id": "FR-006", "name": "Google Calendar Integration", "desc": "Two-way sync of tasks, deadlines and meetings with Google Calendar.", "source": "User Reviews", "segment": "Startup", "requests": 115, "impact": 10, "bizval": 4, "revenue": 130372, "strategic": 2.7, "pain": 2.4, "effort": 3.5, "cost": 5397, "risk": 6.4, "confidence": 0.8, "reach": 3176, "rice": 1444.6, "moscow": "Could Have", "kano": "Performance", "sentiment": -0.06, "demand": 3.3, "aiscore": 23.75, "final": 38.9, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "New"}, {"id": "FR-007", "name": "Team Collaboration Workspace", "desc": "Shared workspace with comments, mentions, and real-time co-editing for teams.", "source": "Engineering Team", "segment": "Startup", "requests": 60, "impact": 5.1, "bizval": 4.1, "revenue": 1850, "strategic": 9.6, "pain": 9, "effort": 7.1, "cost": 10025, "risk": 2, "confidence": 1, "reach": 2494, "rice": 913.3, "moscow": "Could Have", "kano": "Performance", "sentiment": 0.02, "demand": 2.8, "aiscore": 51.2, "final": 43, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-008", "name": "Single Sign-On (SSO)", "desc": "Enterprise SSO via SAML/OAuth for centralized authentication and access control.", "source": "Customer", "segment": "Individual/Freemium", "requests": 168, "impact": 6.4, "bizval": 3.8, "revenue": 96153, "strategic": 9, "pain": 8.7, "effort": 8.1, "cost": 7767, "risk": 1.7, "confidence": 1, "reach": 4031, "rice": 1264.0, "moscow": "Should Have", "kano": "Basic", "sentiment": 0.96, "demand": 5.8, "aiscore": 64.1, "final": 52.1, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "Under Review"}, {"id": "FR-009", "name": "Automated Reports", "desc": "Scheduled, auto-generated PDF/Excel reports emailed to stakeholders.", "source": "Competitor Research", "segment": "Individual/Freemium", "requests": 87, "impact": 4.9, "bizval": 9.1, "revenue": 111923, "strategic": 9.7, "pain": 9.4, "effort": 18.4, "cost": 20332, "risk": 7, "confidence": 0.7, "reach": 3638, "rice": 380.6, "moscow": "Should Have", "kano": "Performance", "sentiment": -0.1, "demand": 3.2, "aiscore": 54.75, "final": 49.7, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "Approved"}, {"id": "FR-010", "name": "Custom Dashboards", "desc": "Drag-and-drop dashboard builder so users can create their own KPI views.", "source": "Customer", "segment": "Individual/Freemium", "requests": 286, "impact": 4.6, "bizval": 4.5, "revenue": 19610, "strategic": 7.7, "pain": 2.5, "effort": 2.6, "cost": 2423, "risk": 3.1, "confidence": 1, "reach": 4026, "rice": 1610.4, "moscow": "Should Have", "kano": "Performance", "sentiment": -0.74, "demand": 9.4, "aiscore": 45.65, "final": 51.1, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "Under Review"}, {"id": "FR-011", "name": "Payment Gateway Integration", "desc": "Accept online payments via Stripe/PayPal/Razorpay directly inside the product.", "source": "Competitor Research", "segment": "Mid-Market", "requests": 100, "impact": 3.7, "bizval": 7.6, "revenue": 93876, "strategic": 5.4, "pain": 5.7, "effort": 17.8, "cost": 28284, "risk": 1.5, "confidence": 1, "reach": 2829, "rice": 397.3, "moscow": "Could Have", "kano": "Basic", "sentiment": -0.78, "demand": 2.7, "aiscore": 37.8, "final": 39.4, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-012", "name": "Multi-language Support (i18n)", "desc": "Localize the UI into major languages to support global customer base.", "source": "User Reviews", "segment": "SMB", "requests": 145, "impact": 6.2, "bizval": 9.1, "revenue": 20761, "strategic": 5.5, "pain": 8.9, "effort": 13.7, "cost": 13028, "risk": 1.1, "confidence": 0.5, "reach": 1986, "rice": 66.7, "moscow": "Could Have", "kano": "Performance", "sentiment": -0.03, "demand": 2.9, "aiscore": 53.125, "final": 44.8, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "New"}, {"id": "FR-013", "name": "Public REST API", "desc": "Expose a documented public API so customers can build custom integrations.", "source": "Customer Support", "segment": "Mid-Market", "requests": 4, "impact": 9.9, "bizval": 4.9, "revenue": 206539, "strategic": 8.3, "pain": 4.3, "effort": 17, "cost": 24973, "risk": 2.7, "confidence": 0.6, "reach": 529, "rice": 36.4, "moscow": "Could Have", "kano": "Performance", "sentiment": 0.08, "demand": 7.7, "aiscore": 53.05, "final": 33.9, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "New"}, {"id": "FR-014", "name": "Offline Mode", "desc": "Allow core features to work without internet and sync once reconnected.", "source": "Competitor Research", "segment": "Individual/Freemium", "requests": 473, "impact": 9, "bizval": 4.1, "revenue": 134124, "strategic": 2.6, "pain": 3.5, "effort": 14.7, "cost": 23387, "risk": 9.5, "confidence": 0.9, "reach": 2066, "rice": 246.7, "moscow": "Won't Have (Now)", "kano": "Performance", "sentiment": -0.92, "demand": 1.7, "aiscore": 12.4, "final": 18.5, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "Approved"}, {"id": "FR-015", "name": "Smart Notifications", "desc": "AI-prioritized notifications that reduce noise and surface what matters most.", "source": "Product Team", "segment": "Startup", "requests": 125, "impact": 4.9, "bizval": 3.9, "revenue": 170214, "strategic": 4.4, "pain": 4.5, "effort": 18.3, "cost": 17824, "risk": 6.1, "confidence": 0.5, "reach": 650, "rice": 32.7, "moscow": "Won't Have (Now)", "kano": "Delighter", "sentiment": 0.01, "demand": 2.2, "aiscore": 28.425, "final": 21.5, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "New"}, {"id": "FR-016", "name": "Two-Factor Authentication", "desc": "Add 2FA (OTP/Authenticator app) for stronger account security.", "source": "Product Team", "segment": "Startup", "requests": 148, "impact": 4.1, "bizval": 8.8, "revenue": 185428, "strategic": 4.4, "pain": 9.9, "effort": 19.6, "cost": 28243, "risk": 3.7, "confidence": 1, "reach": 898, "rice": 130.6, "moscow": "Could Have", "kano": "Basic", "sentiment": -0.73, "demand": 2, "aiscore": 42.925, "final": 40.9, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Backlog"}, {"id": "FR-017", "name": "Bulk Data Import/Export", "desc": "CSV/Excel bulk import and export for large datasets.", "source": "Customer Support", "segment": "Startup", "requests": 147, "impact": 7.2, "bizval": 8, "revenue": 54371, "strategic": 7.5, "pain": 8.8, "effort": 12.6, "cost": 14578, "risk": 1.8, "confidence": 0.8, "reach": 2316, "rice": 89.7, "moscow": "Could Have", "kano": "Performance", "sentiment": -0.33, "demand": 2.2, "aiscore": 49.575, "final": 41, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-018", "name": "Role-Based Access Control", "desc": "Granular permissions and custom roles for enterprise customers.", "source": "Competitor Research", "segment": "Individual/Freemium", "requests": 364, "impact": 6, "bizval": 3.1, "revenue": 20724, "strategic": 9.6, "pain": 7.5, "effort": 4.4, "cost": 4118, "risk": 2.3, "confidence": 0.6, "reach": 392, "rice": 67.9, "moscow": "Could Have", "kano": "Basic", "sentiment": 0.8, "demand": 8.2, "aiscore": 65.75, "final": 34.9, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Approved"}, {"id": "FR-019", "name": "In-App Search", "desc": "Global search across all modules with filters and instant results.", "source": "Product Team", "segment": "SMB", "requests": 344, "impact": 3.7, "bizval": 8.5, "revenue": 232770, "strategic": 9, "pain": 9.8, "effort": 18.2, "cost": 20784, "risk": 8.3, "confidence": 0.8, "reach": 253, "rice": 10.6, "moscow": "Should Have", "kano": "Delighter", "sentiment": 0.85, "demand": 8, "aiscore": 71.425, "final": 49.9, "decision": "Needs Further Research", "quarter": "Q2 (Next)", "status": "Under Review"}, {"id": "FR-020", "name": "Slack Integration", "desc": "Push alerts and allow actions directly from Slack channels.", "source": "Engineering Team", "segment": "SMB", "requests": 406, "impact": 7.9, "bizval": 5.7, "revenue": 11151, "strategic": 8.9, "pain": 3.8, "effort": 19.8, "cost": 27145, "risk": 8.8, "confidence": 0.6, "reach": 243, "rice": 15.8, "moscow": "Won't Have (Now)", "kano": "Performance", "sentiment": -0.2, "demand": 3.5, "aiscore": 35.45, "final": 28.6, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "Approved"}, {"id": "FR-021", "name": "Customer Health Score", "desc": "AI-driven score predicting churn risk based on usage patterns.", "source": "Management", "segment": "Individual/Freemium", "requests": 207, "impact": 7.8, "bizval": 8.9, "revenue": 87808, "strategic": 9.5, "pain": 2.9, "effort": 23.3, "cost": 25210, "risk": 1.3, "confidence": 0.9, "reach": 3609, "rice": 189.6, "moscow": "Could Have", "kano": "Performance", "sentiment": 0.57, "demand": 4.9, "aiscore": 56.125, "final": 47.2, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "In Development"}, {"id": "FR-022", "name": "Onboarding Checklist / Product Tour", "desc": "Interactive guided tour to help new users activate faster.", "source": "Product Team", "segment": "Startup", "requests": 25, "impact": 8, "bizval": 3, "revenue": 243633, "strategic": 8.5, "pain": 7.5, "effort": 22.6, "cost": 35843, "risk": 9.5, "confidence": 0.7, "reach": 2621, "rice": 175.4, "moscow": "Won't Have (Now)", "kano": "Delighter", "sentiment": -0.75, "demand": 9.1, "aiscore": 47.375, "final": 28.7, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "In Development"}, {"id": "FR-023", "name": "Custom Branding / White-labeling", "desc": "Let enterprise customers apply their own logo, colors and domain.", "source": "Management", "segment": "Mid-Market", "requests": 359, "impact": 5.1, "bizval": 3.9, "revenue": 111217, "strategic": 7.3, "pain": 5, "effort": 18.2, "cost": 19619, "risk": 5.9, "confidence": 0.5, "reach": 2539, "rice": 85.1, "moscow": "Won't Have (Now)", "kano": "Performance", "sentiment": -0.14, "demand": 6.2, "aiscore": 42.85, "final": 28, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "In Development"}, {"id": "FR-024", "name": "Audit Logs", "desc": "Detailed, exportable logs of all user and admin actions for compliance.", "source": "Competitor Research", "segment": "Mid-Market", "requests": 348, "impact": 4.5, "bizval": 6.3, "revenue": 237239, "strategic": 9.7, "pain": 7.9, "effort": 16.2, "cost": 19278, "risk": 4, "confidence": 0.6, "reach": 2592, "rice": 101.8, "moscow": "Could Have", "kano": "Basic", "sentiment": -0.6, "demand": 1.2, "aiscore": 41.8, "final": 33.8, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "In Development"}, {"id": "FR-025", "name": "Zapier Integration", "desc": "Connect the product with 5,000+ apps via Zapier without code.", "source": "Sales Team", "segment": "Mid-Market", "requests": 215, "impact": 9.2, "bizval": 7, "revenue": 189310, "strategic": 7.6, "pain": 6, "effort": 6.6, "cost": 10368, "risk": 8.7, "confidence": 0.5, "reach": 3532, "rice": 281.0, "moscow": "Could Have", "kano": "Performance", "sentiment": 0.61, "demand": 7.3, "aiscore": 55.525, "final": 43.4, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "New"}, {"id": "FR-026", "name": "In-App Chat Support", "desc": "Live chat widget so customers can reach support without leaving the app.", "source": "Product Team", "segment": "Enterprise", "requests": 236, "impact": 3.9, "bizval": 6.3, "revenue": 140233, "strategic": 9.9, "pain": 6.8, "effort": 22.9, "cost": 30983, "risk": 5.5, "confidence": 0.9, "reach": 3702, "rice": 398.7, "moscow": "Could Have", "kano": "Performance", "sentiment": 0.49, "demand": 5.3, "aiscore": 56.825, "final": 43.8, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-027", "name": "Recurring Billing / Subscription Management", "desc": "Self-serve plan upgrades, downgrades and invoices.", "source": "Engineering Team", "segment": "Individual/Freemium", "requests": 251, "impact": 7.4, "bizval": 4.9, "revenue": 21311, "strategic": 7.7, "pain": 3.9, "effort": 8.7, "cost": 12641, "risk": 4.4, "confidence": 0.6, "reach": 1802, "rice": 82.0, "moscow": "Won't Have (Now)", "kano": "Basic", "sentiment": -0.18, "demand": 5.9, "aiscore": 43.2, "final": 30.6, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "New"}, {"id": "FR-028", "name": "Data Export to BigQuery/Snowflake", "desc": "Direct data warehouse export for enterprise analytics teams.", "source": "Product Team", "segment": "Mid-Market", "requests": 202, "impact": 9.3, "bizval": 7.1, "revenue": 183327, "strategic": 2.2, "pain": 9, "effort": 14.2, "cost": 19709, "risk": 7.8, "confidence": 0.8, "reach": 4459, "rice": 595.4, "moscow": "Could Have", "kano": "Performance", "sentiment": 0.09, "demand": 6.4, "aiscore": 48.325, "final": 45, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "In Development"}, {"id": "FR-029", "name": "Custom Workflow Automation Builder", "desc": "No-code rule builder to automate repetitive tasks (if-this-then-that).", "source": "Product Team", "segment": "Startup", "requests": 226, "impact": 6.4, "bizval": 5.7, "revenue": 176341, "strategic": 7.4, "pain": 5.2, "effort": 4.8, "cost": 6614, "risk": 5.8, "confidence": 0.8, "reach": 4898, "rice": 1559.2, "moscow": "Should Have", "kano": "Performance", "sentiment": -0.95, "demand": 6.8, "aiscore": 41.625, "final": 51.8, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "In Development"}, {"id": "FR-030", "name": "Voice Commands", "desc": "Voice-based navigation and data entry using speech recognition.", "source": "Customer Support", "segment": "Enterprise", "requests": 136, "impact": 5.7, "bizval": 4.5, "revenue": 86680, "strategic": 4.7, "pain": 9, "effort": 7.4, "cost": 9849, "risk": 1.2, "confidence": 0.9, "reach": 476, "rice": 173.7, "moscow": "Could Have", "kano": "Delighter", "sentiment": -0.3, "demand": 6.9, "aiscore": 53.1, "final": 34.8, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "New"}, {"id": "FR-031", "name": "Advanced Search Filters", "desc": "Saved filters, boolean search and tag-based filtering.", "source": "Product Team", "segment": "SMB", "requests": 432, "impact": 3.1, "bizval": 4.1, "revenue": 34088, "strategic": 5.8, "pain": 2.9, "effort": 22.8, "cost": 31372, "risk": 2.5, "confidence": 0.9, "reach": 988, "rice": 95.2, "moscow": "Won't Have (Now)", "kano": "Delighter", "sentiment": -0.67, "demand": 3.8, "aiscore": 30.125, "final": 23.5, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "Approved"}, {"id": "FR-032", "name": "Customer Feedback Widget", "desc": "In-app widget to collect ratings, NPS and feature requests.", "source": "User Reviews", "segment": "Mid-Market", "requests": 369, "impact": 4.4, "bizval": 7.1, "revenue": 218729, "strategic": 7, "pain": 2.8, "effort": 18.8, "cost": 30080, "risk": 9.9, "confidence": 0.5, "reach": 2894, "rice": 140.9, "moscow": "Won't Have (Now)", "kano": "Performance", "sentiment": 0.32, "demand": 1.6, "aiscore": 30.75, "final": 31.9, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "New"}, {"id": "FR-033", "name": "Real-time Collaboration Cursors", "desc": "Google-Docs-style live cursors when multiple users edit together.", "source": "User Reviews", "segment": "Mid-Market", "requests": 57, "impact": 6, "bizval": 5.5, "revenue": 234721, "strategic": 8.6, "pain": 7.7, "effort": 11, "cost": 15774, "risk": 8.3, "confidence": 0.9, "reach": 4010, "rice": 544.6, "moscow": "Could Have", "kano": "Performance", "sentiment": 0.65, "demand": 6.3, "aiscore": 56.375, "final": 43.6, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-034", "name": "Predictive Analytics / Forecasting", "desc": "ML-based forecasting of key business metrics.", "source": "Sales Team", "segment": "Startup", "requests": 454, "impact": 6.2, "bizval": 8.3, "revenue": 150382, "strategic": 6.9, "pain": 5, "effort": 1.7, "cost": 2094, "risk": 8.2, "confidence": 0.7, "reach": 2340, "rice": 2601.5, "moscow": "Must Have", "kano": "Delighter", "sentiment": 0.4, "demand": 3.5, "aiscore": 43.85, "final": 73.3, "decision": "Approved - Build Now", "quarter": "Q1 (Now)", "status": "Backlog"}, {"id": "FR-035", "name": "Custom Email Templates", "desc": "Branded, editable email templates for transactional messages.", "source": "Product Team", "segment": "Enterprise", "requests": 126, "impact": 8, "bizval": 6.4, "revenue": 199748, "strategic": 3.9, "pain": 5.8, "effort": 17.4, "cost": 23629, "risk": 3, "confidence": 1, "reach": 2043, "rice": 149.1, "moscow": "Could Have", "kano": "Indifferent", "sentiment": 0.16, "demand": 5.3, "aiscore": 46, "final": 36.3, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "In Development"}, {"id": "FR-036", "name": "Mobile Push Notifications", "desc": "Native push notifications for time-sensitive alerts on mobile.", "source": "Management", "segment": "Startup", "requests": 362, "impact": 6.2, "bizval": 5.1, "revenue": 61434, "strategic": 3, "pain": 3.5, "effort": 3.7, "cost": 5357, "risk": 2.7, "confidence": 1, "reach": 4016, "rice": 1291.6, "moscow": "Should Have", "kano": "Performance", "sentiment": 0.18, "demand": 7.8, "aiscore": 44.8, "final": 48, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "New"}, {"id": "FR-037", "name": "Data Backup & Restore", "desc": "Automated backups with one-click restore for enterprise peace of mind.", "source": "Product Team", "segment": "Startup", "requests": 119, "impact": 5.5, "bizval": 5.1, "revenue": 186602, "strategic": 6.3, "pain": 4.2, "effort": 23.4, "cost": 34304, "risk": 6.7, "confidence": 0.8, "reach": 890, "rice": 81.5, "moscow": "Won't Have (Now)", "kano": "Performance", "sentiment": 0.15, "demand": 5.2, "aiscore": 40.425, "final": 29.9, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "Approved"}, {"id": "FR-038", "name": "Kanban Board View", "desc": "Visual drag-and-drop board view as an alternative to list view.", "source": "Customer Support", "segment": "Enterprise", "requests": 132, "impact": 9.6, "bizval": 6.3, "revenue": 216512, "strategic": 2.5, "pain": 5.9, "effort": 14.3, "cost": 13642, "risk": 9.5, "confidence": 0.5, "reach": 2083, "rice": 58.3, "moscow": "Could Have", "kano": "Performance", "sentiment": 0.53, "demand": 6.5, "aiscore": 43.225, "final": 33.7, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Backlog"}, {"id": "FR-039", "name": "Gantt Chart View", "desc": "Timeline/Gantt visualization for project planning.", "source": "User Reviews", "segment": "Mid-Market", "requests": 468, "impact": 6.1, "bizval": 9, "revenue": 113415, "strategic": 4.4, "pain": 7, "effort": 15, "cost": 15015, "risk": 2.9, "confidence": 1, "reach": 715, "rice": 42.4, "moscow": "Could Have", "kano": "Performance", "sentiment": -0.65, "demand": 1.7, "aiscore": 38.075, "final": 38.2, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "In Development"}, {"id": "FR-040", "name": "Time Tracking", "desc": "Built-in timer and timesheet reporting per task/project.", "source": "Competitor Research", "segment": "Individual/Freemium", "requests": 243, "impact": 5, "bizval": 4.6, "revenue": 186324, "strategic": 4.3, "pain": 8.9, "effort": 2.6, "cost": 2961, "risk": 6.6, "confidence": 1, "reach": 1670, "rice": 1002.0, "moscow": "Could Have", "kano": "Performance", "sentiment": 0.09, "demand": 6.8, "aiscore": 49.725, "final": 44.8, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-041", "name": "Custom Fields", "desc": "Let admins add custom metadata fields to records.", "source": "Sales Team", "segment": "Enterprise", "requests": 87, "impact": 8.5, "bizval": 7.2, "revenue": 217069, "strategic": 6.6, "pain": 4.3, "effort": 3.9, "cost": 4722, "risk": 5.5, "confidence": 0.8, "reach": 3636, "rice": 522.1, "moscow": "Could Have", "kano": "Performance", "sentiment": -0.92, "demand": 4.9, "aiscore": 36.65, "final": 39.6, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Backlog"}, {"id": "FR-042", "name": "API Rate Limit Dashboard", "desc": "Let developers monitor their API usage and quota in real time.", "source": "Engineering Team", "segment": "Enterprise", "requests": 49, "impact": 4.6, "bizval": 7.7, "revenue": 226579, "strategic": 6.6, "pain": 9.6, "effort": 24, "cost": 38112, "risk": 7.9, "confidence": 0.6, "reach": 3904, "rice": 175.7, "moscow": "Could Have", "kano": "Indifferent", "sentiment": -0.12, "demand": 3.5, "aiscore": 48.1, "final": 40.8, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "In Development"}, {"id": "FR-043", "name": "Webhook Support", "desc": "Outbound webhooks for real-time event notifications to external systems.", "source": "Sales Team", "segment": "Mid-Market", "requests": 181, "impact": 5.9, "bizval": 5.2, "revenue": 28420, "strategic": 8.9, "pain": 4.6, "effort": 17, "cost": 20315, "risk": 7.8, "confidence": 0.5, "reach": 3775, "rice": 79.9, "moscow": "Won't Have (Now)", "kano": "Performance", "sentiment": -0.5, "demand": 2, "aiscore": 31.3, "final": 26.5, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "Backlog"}, {"id": "FR-044", "name": "In-App Video Tutorials", "desc": "Contextual short video guides embedded in the product.", "source": "Customer", "segment": "Individual/Freemium", "requests": 239, "impact": 5.9, "bizval": 4.3, "revenue": 95838, "strategic": 7, "pain": 6, "effort": 11.2, "cost": 10662, "risk": 9.3, "confidence": 0.8, "reach": 4020, "rice": 229.7, "moscow": "Could Have", "kano": "Delighter", "sentiment": 0.95, "demand": 6.5, "aiscore": 50.525, "final": 34, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-045", "name": "Advanced Permission Groups", "desc": "Nested groups and inherited permissions for large orgs.", "source": "Engineering Team", "segment": "Individual/Freemium", "requests": 10, "impact": 6.9, "bizval": 3.7, "revenue": 221569, "strategic": 9.3, "pain": 5.7, "effort": 3.7, "cost": 3910, "risk": 5.6, "confidence": 0.7, "reach": 3453, "rice": 1692.0, "moscow": "Should Have", "kano": "Basic", "sentiment": 0.96, "demand": 3.2, "aiscore": 48, "final": 51.2, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "In Development"}, {"id": "FR-046", "name": "Customer Segmentation Tool", "desc": "Build dynamic customer segments based on behavior and attributes.", "source": "Product Team", "segment": "Individual/Freemium", "requests": 263, "impact": 8.2, "bizval": 4, "revenue": 19300, "strategic": 4.2, "pain": 8.3, "effort": 10.5, "cost": 14899, "risk": 7.5, "confidence": 0.9, "reach": 4800, "rice": 1234.3, "moscow": "Could Have", "kano": "Indifferent", "sentiment": -0.02, "demand": 2.3, "aiscore": 34.5, "final": 40.4, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Approved"}, {"id": "FR-047", "name": "A/B Testing Framework", "desc": "Built-in experimentation tools for feature and pricing tests.", "source": "Management", "segment": "Individual/Freemium", "requests": 393, "impact": 6.8, "bizval": 6.2, "revenue": 85352, "strategic": 9, "pain": 9.8, "effort": 6.5, "cost": 8398, "risk": 1.4, "confidence": 1, "reach": 3924, "rice": 1364.3, "moscow": "Should Have", "kano": "Performance", "sentiment": 0.62, "demand": 4.5, "aiscore": 64.4, "final": 59.6, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "In Development"}, {"id": "FR-048", "name": "Data Visualization Widgets", "desc": "New chart types (heatmaps, funnels, sankey) for dashboards.", "source": "Customer", "segment": "SMB", "requests": 260, "impact": 9.8, "bizval": 5.3, "revenue": 27309, "strategic": 9, "pain": 5.5, "effort": 13.1, "cost": 17907, "risk": 8.8, "confidence": 0.6, "reach": 662, "rice": 50.6, "moscow": "Could Have", "kano": "Performance", "sentiment": 0.94, "demand": 4, "aiscore": 48.2, "final": 33.1, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "New"}, {"id": "FR-049", "name": "Multi-Currency Support", "desc": "Bill and display prices in customer's local currency.", "source": "Management", "segment": "Individual/Freemium", "requests": 197, "impact": 9.7, "bizval": 7.4, "revenue": 233636, "strategic": 8.1, "pain": 9, "effort": 1.8, "cost": 1746, "risk": 3.6, "confidence": 0.6, "reach": 790, "rice": 416.1, "moscow": "Could Have", "kano": "Basic", "sentiment": -0.8, "demand": 6.7, "aiscore": 55.9, "final": 46.4, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "In Development"}, {"id": "FR-050", "name": "Automated Invoice Reminders", "desc": "Auto-send payment reminders for overdue invoices.", "source": "Customer Support", "segment": "Startup", "requests": 465, "impact": 3.2, "bizval": 5.3, "revenue": 15711, "strategic": 4.3, "pain": 5, "effort": 4.3, "cost": 6204, "risk": 2.6, "confidence": 0.6, "reach": 696, "rice": 196.2, "moscow": "Could Have", "kano": "Basic", "sentiment": -0.23, "demand": 7.1, "aiscore": 45.325, "final": 33.9, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Backlog"}, {"id": "FR-051", "name": "Customer Portal", "desc": "Self-serve portal for customers to track tickets, invoices, and usage.", "source": "Customer Support", "segment": "SMB", "requests": 239, "impact": 7.5, "bizval": 6.2, "revenue": 175808, "strategic": 2.1, "pain": 8.4, "effort": 21.7, "cost": 34568, "risk": 9.5, "confidence": 0.9, "reach": 2500, "rice": 217.7, "moscow": "Could Have", "kano": "Performance", "sentiment": -0.15, "demand": 3.3, "aiscore": 34.375, "final": 32.1, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-052", "name": "SLA Management", "desc": "Track and enforce support/service SLAs for enterprise accounts.", "source": "User Reviews", "segment": "Mid-Market", "requests": 57, "impact": 4.7, "bizval": 7, "revenue": 151683, "strategic": 4.4, "pain": 7.6, "effort": 1.5, "cost": 2361, "risk": 8.8, "confidence": 1, "reach": 451, "rice": 835.9, "moscow": "Should Have", "kano": "Performance", "sentiment": 0.49, "demand": 8.5, "aiscore": 55.925, "final": 51.1, "decision": "Needs Further Research", "quarter": "Q2 (Next)", "status": "Under Review"}, {"id": "FR-053", "name": "Custom Report Scheduler", "desc": "Let users schedule and auto-email any custom report.", "source": "Management", "segment": "SMB", "requests": 328, "impact": 4.3, "bizval": 4.8, "revenue": 199070, "strategic": 7.8, "pain": 7.3, "effort": 20.3, "cost": 31322, "risk": 1.4, "confidence": 0.8, "reach": 323, "rice": 24.8, "moscow": "Won't Have (Now)", "kano": "Performance", "sentiment": 0.46, "demand": 1.8, "aiscore": 47.55, "final": 31.3, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "Approved"}, {"id": "FR-054", "name": "Drag-and-Drop File Uploads", "desc": "Modernize file upload UX with drag-and-drop and progress bars.", "source": "User Reviews", "segment": "SMB", "requests": 105, "impact": 3.9, "bizval": 6.8, "revenue": 96907, "strategic": 6.2, "pain": 9.3, "effort": 20.1, "cost": 23376, "risk": 9.7, "confidence": 0.7, "reach": 2824, "rice": 246.9, "moscow": "Could Have", "kano": "Delighter", "sentiment": -0.06, "demand": 1.7, "aiscore": 39.7, "final": 36.1, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "In Development"}, {"id": "FR-055", "name": "In-App Announcements / Changelog", "desc": "Notify users of new releases directly inside the product.", "source": "Management", "segment": "Enterprise", "requests": 407, "impact": 5.8, "bizval": 4.9, "revenue": 33398, "strategic": 5.6, "pain": 7.4, "effort": 16.5, "cost": 24717, "risk": 4.3, "confidence": 1, "reach": 1965, "rice": 200.1, "moscow": "Could Have", "kano": "Indifferent", "sentiment": 0.24, "demand": 9.5, "aiscore": 59.3, "final": 38.6, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Backlog"}, {"id": "FR-056", "name": "Advanced Data Encryption (At Rest)", "desc": "Encrypt sensitive customer data at rest for compliance.", "source": "Product Team", "segment": "Enterprise", "requests": 328, "impact": 8.8, "bizval": 9.4, "revenue": 80217, "strategic": 7.2, "pain": 2.9, "effort": 2, "cost": 1876, "risk": 1.9, "confidence": 0.9, "reach": 1161, "rice": 768.0, "moscow": "Should Have", "kano": "Basic", "sentiment": -0.26, "demand": 9.5, "aiscore": 58.1, "final": 57, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "Backlog"}, {"id": "FR-057", "name": "GDPR / Data Privacy Toolkit", "desc": "Tools for data deletion requests, consent management, and exports.", "source": "Customer Support", "segment": "Mid-Market", "requests": 338, "impact": 3.7, "bizval": 6.4, "revenue": 107985, "strategic": 9.5, "pain": 4.2, "effort": 16.9, "cost": 18961, "risk": 8.7, "confidence": 0.5, "reach": 3059, "rice": 168.3, "moscow": "Could Have", "kano": "Basic", "sentiment": 0.96, "demand": 4.2, "aiscore": 48.75, "final": 37.7, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Approved"}, {"id": "FR-058", "name": "Multi-Device Sync", "desc": "Real-time sync of state across web, mobile and desktop.", "source": "Product Team", "segment": "Enterprise", "requests": 437, "impact": 8.8, "bizval": 3.6, "revenue": 56602, "strategic": 7.1, "pain": 6.8, "effort": 1.5, "cost": 1861, "risk": 6.1, "confidence": 0.5, "reach": 4590, "rice": 1560.6, "moscow": "Should Have", "kano": "Performance", "sentiment": -0.57, "demand": 8.8, "aiscore": 48.775, "final": 49.5, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "Under Review"}, {"id": "FR-059", "name": "Custom Integrations Marketplace", "desc": "A marketplace where partners can list third-party integrations.", "source": "Customer", "segment": "Startup", "requests": 442, "impact": 9.9, "bizval": 9.9, "revenue": 142614, "strategic": 4, "pain": 3.4, "effort": 16.2, "cost": 15001, "risk": 8.1, "confidence": 0.9, "reach": 2702, "rice": 81.1, "moscow": "Could Have", "kano": "Performance", "sentiment": -0.47, "demand": 2.1, "aiscore": 28.775, "final": 37.3, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Backlog"}, {"id": "FR-060", "name": "AI-Powered Auto-Tagging", "desc": "Automatically tag and categorize incoming records using ML.", "source": "Sales Team", "segment": "Enterprise", "requests": 246, "impact": 6.1, "bizval": 5.5, "revenue": 156625, "strategic": 2.9, "pain": 6, "effort": 22.7, "cost": 21428, "risk": 6.9, "confidence": 0.7, "reach": 3802, "rice": 247.4, "moscow": "Could Have", "kano": "Delighter", "sentiment": -0.94, "demand": 10, "aiscore": 43.15, "final": 34.3, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "In Development"}, {"id": "FR-061", "name": "Performance Optimization (Page Load Speed)", "desc": "Reduce load times across key pages for better UX and SEO.", "source": "Sales Team", "segment": "Mid-Market", "requests": 367, "impact": 9.4, "bizval": 3.5, "revenue": 22178, "strategic": 4.6, "pain": 3.2, "effort": 3.9, "cost": 6002, "risk": 3.9, "confidence": 0.9, "reach": 4396, "rice": 1257.9, "moscow": "Could Have", "kano": "Basic", "sentiment": 0.01, "demand": 4.9, "aiscore": 34.475, "final": 39.4, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Backlog"}, {"id": "FR-062", "name": "Accessibility (WCAG) Compliance", "desc": "Improve screen-reader support and keyboard navigation.", "source": "Product Team", "segment": "Mid-Market", "requests": 234, "impact": 9.2, "bizval": 5.9, "revenue": 217902, "strategic": 5.6, "pain": 5.3, "effort": 3.2, "cost": 4278, "risk": 9.6, "confidence": 1, "reach": 3935, "rice": 823.9, "moscow": "Could Have", "kano": "Basic", "sentiment": 0.66, "demand": 1.8, "aiscore": 35.2, "final": 39.9, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Approved"}, {"id": "FR-063", "name": "Custom Notification Rules", "desc": "Let users configure exactly which events trigger notifications.", "source": "Customer Support", "segment": "Individual/Freemium", "requests": 33, "impact": 7.1, "bizval": 6.9, "revenue": 87414, "strategic": 7.4, "pain": 5.3, "effort": 21.1, "cost": 28126, "risk": 9.7, "confidence": 0.9, "reach": 2609, "rice": 153.6, "moscow": "Could Have", "kano": "Delighter", "sentiment": 0.16, "demand": 2.9, "aiscore": 38.3, "final": 34.6, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-064", "name": "Team Performance Analytics", "desc": "Manager-facing dashboards on team productivity and workload.", "source": "Sales Team", "segment": "Startup", "requests": 435, "impact": 6.9, "bizval": 3.8, "revenue": 74024, "strategic": 6.6, "pain": 8.5, "effort": 20.4, "cost": 31334, "risk": 1.2, "confidence": 1, "reach": 2240, "rice": 62.6, "moscow": "Could Have", "kano": "Performance", "sentiment": -0.45, "demand": 7.9, "aiscore": 55.275, "final": 32.4, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Approved"}, {"id": "FR-065", "name": "In-App Surveys (NPS/CSAT)", "desc": "Trigger contextual surveys to measure satisfaction at key moments.", "source": "Customer", "segment": "SMB", "requests": 448, "impact": 4, "bizval": 7.6, "revenue": 19241, "strategic": 3.1, "pain": 7.1, "effort": 1.7, "cost": 2453, "risk": 4.1, "confidence": 0.7, "reach": 2602, "rice": 2464.2, "moscow": "Must Have", "kano": "Performance", "sentiment": 0.55, "demand": 6.1, "aiscore": 53.025, "final": 73.4, "decision": "Approved - Build Now", "quarter": "Q1 (Now)", "status": "New"}, {"id": "FR-066", "name": "Single Page Checkout", "desc": "Simplify checkout flow to a single page to reduce drop-off.", "source": "Customer Support", "segment": "SMB", "requests": 389, "impact": 7.3, "bizval": 7.7, "revenue": 72330, "strategic": 5.5, "pain": 5.4, "effort": 15, "cost": 19860, "risk": 2, "confidence": 0.8, "reach": 958, "rice": 61.8, "moscow": "Could Have", "kano": "Basic", "sentiment": 0.36, "demand": 5.4, "aiscore": 52.3, "final": 40.9, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "New"}, {"id": "FR-067", "name": "AI Content Generation Assistant", "desc": "AI helps draft descriptions, replies, and reports inside the app.", "source": "Product Team", "segment": "Mid-Market", "requests": 309, "impact": 3.4, "bizval": 4.4, "revenue": 248811, "strategic": 3.7, "pain": 3.1, "effort": 6.9, "cost": 8521, "risk": 4.9, "confidence": 0.6, "reach": 3164, "rice": 503.5, "moscow": "Won't Have (Now)", "kano": "Delighter", "sentiment": -0.54, "demand": 6, "aiscore": 31.9, "final": 30.5, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "New"}, {"id": "FR-068", "name": "Cross-Team Task Dependencies", "desc": "Link tasks across teams and visualize blocking dependencies.", "source": "User Reviews", "segment": "Enterprise", "requests": 226, "impact": 3.1, "bizval": 9.4, "revenue": 226996, "strategic": 4.5, "pain": 5.4, "effort": 10.3, "cost": 16016, "risk": 1.2, "confidence": 0.7, "reach": 1457, "rice": 247.5, "moscow": "Should Have", "kano": "Performance", "sentiment": 0.24, "demand": 8.5, "aiscore": 61, "final": 51.2, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "New"}, {"id": "FR-069", "name": "Custom SLAs per Customer Tier", "desc": "Different SLA tiers based on customer plan (Basic/Pro/Enterprise).", "source": "User Reviews", "segment": "Enterprise", "requests": 127, "impact": 6, "bizval": 5.8, "revenue": 21616, "strategic": 5.2, "pain": 4.5, "effort": 8.8, "cost": 10920, "risk": 6.7, "confidence": 0.9, "reach": 4227, "rice": 423.7, "moscow": "Could Have", "kano": "Performance", "sentiment": 0.55, "demand": 4.2, "aiscore": 40.925, "final": 36.5, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-070", "name": "Data Retention Policy Controls", "desc": "Let admins configure how long data is retained before purge.", "source": "Sales Team", "segment": "SMB", "requests": 134, "impact": 4.4, "bizval": 7.2, "revenue": 200285, "strategic": 8.1, "pain": 2.6, "effort": 22.9, "cost": 35334, "risk": 7.8, "confidence": 0.8, "reach": 4674, "rice": 344.5, "moscow": "Could Have", "kano": "Basic", "sentiment": 0.97, "demand": 3.9, "aiscore": 44.875, "final": 40.5, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-071", "name": "Public Status Page", "desc": "Public uptime/incident status page to build customer trust.", "source": "Competitor Research", "segment": "Enterprise", "requests": 243, "impact": 6.1, "bizval": 5.1, "revenue": 73004, "strategic": 6.7, "pain": 4.8, "effort": 2.7, "cost": 3704, "risk": 8.5, "confidence": 0.5, "reach": 789, "rice": 298.1, "moscow": "Could Have", "kano": "Performance", "sentiment": 0.01, "demand": 5.2, "aiscore": 39.375, "final": 32.4, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "In Development"}, {"id": "FR-072", "name": "Custom Onboarding Flows per Segment", "desc": "Tailor the first-run experience based on customer segment.", "source": "Product Team", "segment": "Startup", "requests": 312, "impact": 6.3, "bizval": 4.1, "revenue": 17219, "strategic": 5.6, "pain": 8.5, "effort": 20.3, "cost": 20015, "risk": 3.2, "confidence": 0.8, "reach": 3649, "rice": 260.3, "moscow": "Could Have", "kano": "Delighter", "sentiment": 0.22, "demand": 4.3, "aiscore": 48.25, "final": 33, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "In Development"}, {"id": "FR-073", "name": "Marketplace App Reviews & Ratings", "desc": "Allow customers to rate/review third-party marketplace apps.", "source": "User Reviews", "segment": "Startup", "requests": 350, "impact": 7.2, "bizval": 8.5, "revenue": 170687, "strategic": 4.7, "pain": 4.6, "effort": 13.8, "cost": 17871, "risk": 6.9, "confidence": 0.9, "reach": 1281, "rice": 111.1, "moscow": "Could Have", "kano": "Indifferent", "sentiment": 0.17, "demand": 2.3, "aiscore": 36.625, "final": 37.3, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Approved"}, {"id": "FR-074", "name": "Advanced Export Formats (JSON/XML)", "desc": "Support additional export formats beyond CSV for developers.", "source": "User Reviews", "segment": "SMB", "requests": 307, "impact": 8, "bizval": 3.6, "revenue": 147518, "strategic": 5, "pain": 8.3, "effort": 19.7, "cost": 31244, "risk": 10, "confidence": 0.9, "reach": 815, "rice": 78.9, "moscow": "Won't Have (Now)", "kano": "Performance", "sentiment": -0.15, "demand": 4.3, "aiscore": 36.625, "final": 24.6, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "Approved"}, {"id": "FR-075", "name": "Custom Dashboard Sharing (Public Link)", "desc": "Share a read-only dashboard link with external stakeholders.", "source": "Customer Support", "segment": "SMB", "requests": 177, "impact": 9.6, "bizval": 6.4, "revenue": 60386, "strategic": 10, "pain": 3.2, "effort": 7.8, "cost": 7823, "risk": 7.6, "confidence": 0.9, "reach": 359, "rice": 89.1, "moscow": "Could Have", "kano": "Performance", "sentiment": 0.75, "demand": 6.6, "aiscore": 53.025, "final": 38.3, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-076", "name": "Inline Comments on Reports", "desc": "Let teams discuss specific data points directly on a report.", "source": "Customer Support", "segment": "SMB", "requests": 428, "impact": 7.8, "bizval": 7.4, "revenue": 237625, "strategic": 3.3, "pain": 5.5, "effort": 10.4, "cost": 16556, "risk": 6.5, "confidence": 1, "reach": 3727, "rice": 390.6, "moscow": "Could Have", "kano": "Performance", "sentiment": -0.52, "demand": 9.7, "aiscore": 48.4, "final": 43, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-077", "name": "Biometric Login (Face/Fingerprint)", "desc": "Biometric authentication for the mobile app.", "source": "Management", "segment": "Individual/Freemium", "requests": 228, "impact": 6.2, "bizval": 5, "revenue": 101105, "strategic": 6, "pain": 5.3, "effort": 4.7, "cost": 5188, "risk": 3.3, "confidence": 1, "reach": 3986, "rice": 2281.3, "moscow": "Should Have", "kano": "Basic", "sentiment": 0.11, "demand": 1.9, "aiscore": 36.875, "final": 57.9, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "Approved"}, {"id": "FR-078", "name": "Custom Domain Support", "desc": "Let enterprise customers use their own domain for the portal.", "source": "Sales Team", "segment": "SMB", "requests": 142, "impact": 6.1, "bizval": 6.6, "revenue": 218853, "strategic": 5.5, "pain": 9.6, "effort": 6.1, "cost": 8302, "risk": 4.7, "confidence": 0.8, "reach": 4162, "rice": 780.5, "moscow": "Could Have", "kano": "Performance", "sentiment": -0.23, "demand": 1.7, "aiscore": 42.675, "final": 44, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "New"}, {"id": "FR-079", "name": "AI-Based Anomaly Detection", "desc": "Automatically flag unusual spikes/drops in key metrics.", "source": "Management", "segment": "Enterprise", "requests": 432, "impact": 8, "bizval": 5.3, "revenue": 39285, "strategic": 3.1, "pain": 4.3, "effort": 20.1, "cost": 20944, "risk": 6.5, "confidence": 0.5, "reach": 205, "rice": 5.8, "moscow": "Won't Have (Now)", "kano": "Delighter", "sentiment": 0.67, "demand": 5.9, "aiscore": 41.975, "final": 30, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "New"}, {"id": "FR-080", "name": "Bulk Actions on Records", "desc": "Select multiple records and apply an action (delete/update) at once.", "source": "Engineering Team", "segment": "SMB", "requests": 157, "impact": 3.9, "bizval": 4.7, "revenue": 168497, "strategic": 8.4, "pain": 5.7, "effort": 3.5, "cost": 4938, "risk": 5.6, "confidence": 0.6, "reach": 1226, "rice": 258.5, "moscow": "Won't Have (Now)", "kano": "Performance", "sentiment": -1, "demand": 4.2, "aiscore": 35.95, "final": 29.5, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "Under Review"}, {"id": "FR-081", "name": "Custom KPI Alerts", "desc": "Trigger alerts when a metric crosses a user-defined threshold.", "source": "Sales Team", "segment": "Individual/Freemium", "requests": 187, "impact": 3.5, "bizval": 6.7, "revenue": 133992, "strategic": 8.3, "pain": 6.1, "effort": 1.5, "cost": 2071, "risk": 4.4, "confidence": 1, "reach": 183, "rice": 169.6, "moscow": "Could Have", "kano": "Delighter", "sentiment": -0.86, "demand": 3.2, "aiscore": 39.35, "final": 34.7, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Backlog"}, {"id": "FR-082", "name": "Native Desktop App (Windows/Mac)", "desc": "Dedicated desktop client with system tray and offline cache.", "source": "Management", "segment": "SMB", "requests": 25, "impact": 5.5, "bizval": 5.4, "revenue": 169505, "strategic": 3.4, "pain": 8.2, "effort": 11.7, "cost": 16262, "risk": 1.6, "confidence": 0.8, "reach": 352, "rice": 29.6, "moscow": "Won't Have (Now)", "kano": "Indifferent", "sentiment": -0.91, "demand": 2.8, "aiscore": 35.675, "final": 28.1, "decision": "Rejected / Not Aligned", "quarter": "Backlog", "status": "Approved"}, {"id": "FR-083", "name": "Integration Health Monitor", "desc": "Dashboard showing status/errors of all connected integrations.", "source": "Engineering Team", "segment": "Individual/Freemium", "requests": 206, "impact": 9.9, "bizval": 6.8, "revenue": 67404, "strategic": 2.3, "pain": 7.2, "effort": 7.6, "cost": 7204, "risk": 2.1, "confidence": 0.7, "reach": 3629, "rice": 909.2, "moscow": "Should Have", "kano": "Performance", "sentiment": 0.49, "demand": 9.1, "aiscore": 59.875, "final": 53.1, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "Approved"}, {"id": "FR-084", "name": "Custom Tagging & Labels", "desc": "Free-form tags for organizing records across the product.", "source": "Customer Support", "segment": "Mid-Market", "requests": 357, "impact": 6.5, "bizval": 9.5, "revenue": 137125, "strategic": 4.1, "pain": 2.7, "effort": 10.8, "cost": 14472, "risk": 5.9, "confidence": 0.7, "reach": 890, "rice": 40.4, "moscow": "Could Have", "kano": "Performance", "sentiment": 0.32, "demand": 3.8, "aiscore": 39.3, "final": 39.9, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-085", "name": "AI Meeting Notes Summarizer", "desc": "Auto-summarize meeting transcripts into action items.", "source": "Competitor Research", "segment": "Startup", "requests": 231, "impact": 3.3, "bizval": 9.1, "revenue": 93421, "strategic": 6.9, "pain": 5.5, "effort": 15.7, "cost": 15040, "risk": 4.3, "confidence": 1, "reach": 1360, "rice": 249.5, "moscow": "Could Have", "kano": "Delighter", "sentiment": -0.71, "demand": 6.5, "aiscore": 49.125, "final": 45.7, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "New"}, {"id": "FR-086", "name": "Advanced Password Policies", "desc": "Configurable password complexity/expiry rules for admins.", "source": "Customer Support", "segment": "Enterprise", "requests": 123, "impact": 8.4, "bizval": 5.6, "revenue": 101362, "strategic": 9.6, "pain": 2.3, "effort": 4.5, "cost": 6120, "risk": 7.9, "confidence": 0.9, "reach": 1177, "rice": 428.4, "moscow": "Could Have", "kano": "Basic", "sentiment": -0.2, "demand": 6.8, "aiscore": 42.5, "final": 36.7, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "New"}, {"id": "FR-087", "name": "Customer Reference/Case Study Hub", "desc": "In-app hub showcasing customer success stories.", "source": "Customer", "segment": "SMB", "requests": 258, "impact": 6.6, "bizval": 9.4, "revenue": 31870, "strategic": 4.1, "pain": 4.1, "effort": 11.3, "cost": 17243, "risk": 5.4, "confidence": 0.5, "reach": 1161, "rice": 135.1, "moscow": "Could Have", "kano": "Indifferent", "sentiment": -0.1, "demand": 9.1, "aiscore": 52.55, "final": 46.3, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "New"}, {"id": "FR-088", "name": "Custom Currency & Tax Rules", "desc": "Region-specific tax calculation rules for invoices.", "source": "Management", "segment": "Startup", "requests": 366, "impact": 3.5, "bizval": 6.8, "revenue": 234657, "strategic": 4.4, "pain": 3.3, "effort": 17.3, "cost": 26866, "risk": 3, "confidence": 0.6, "reach": 1187, "rice": 44.9, "moscow": "Could Have", "kano": "Basic", "sentiment": -0.01, "demand": 4.2, "aiscore": 38.325, "final": 32.9, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "In Development"}, {"id": "FR-089", "name": "Real-Time Data Sync (Webhooks Inbound)", "desc": "Accept inbound webhooks to update records in real time.", "source": "Customer Support", "segment": "Individual/Freemium", "requests": 455, "impact": 3.6, "bizval": 5.2, "revenue": 188939, "strategic": 7.8, "pain": 6.2, "effort": 18.7, "cost": 27825, "risk": 6.8, "confidence": 0.8, "reach": 3866, "rice": 363.9, "moscow": "Could Have", "kano": "Performance", "sentiment": -0.31, "demand": 8.9, "aiscore": 52.525, "final": 38.8, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-090", "name": "AI Resume/Content Scoring", "desc": "ML scoring model for ranking submitted content or applications.", "source": "User Reviews", "segment": "Individual/Freemium", "requests": 469, "impact": 9.1, "bizval": 8.8, "revenue": 136817, "strategic": 3.2, "pain": 3.3, "effort": 8.4, "cost": 9492, "risk": 9.1, "confidence": 0.5, "reach": 2102, "rice": 123.9, "moscow": "Could Have", "kano": "Delighter", "sentiment": 0.91, "demand": 3.5, "aiscore": 38.575, "final": 39, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Backlog"}, {"id": "FR-091", "name": "Custom Landing Page Builder", "desc": "Drag-and-drop builder for customer-facing landing pages.", "source": "Sales Team", "segment": "Individual/Freemium", "requests": 331, "impact": 4.2, "bizval": 9.6, "revenue": 41421, "strategic": 3.4, "pain": 7, "effort": 21.7, "cost": 27016, "risk": 8.4, "confidence": 0.5, "reach": 715, "rice": 10.0, "moscow": "Could Have", "kano": "Indifferent", "sentiment": 0.28, "demand": 6.2, "aiscore": 50.2, "final": 44.1, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Backlog"}, {"id": "FR-092", "name": "Advanced Role Simulation (View As)", "desc": "Let admins preview the product as a specific role/user.", "source": "User Reviews", "segment": "Individual/Freemium", "requests": 330, "impact": 3.2, "bizval": 9.2, "revenue": 144019, "strategic": 4.3, "pain": 9.7, "effort": 12.1, "cost": 15911, "risk": 1.5, "confidence": 0.8, "reach": 3454, "rice": 390.5, "moscow": "Should Have", "kano": "Basic", "sentiment": -0.59, "demand": 6.5, "aiscore": 57.475, "final": 51.2, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "Approved"}, {"id": "FR-093", "name": "In-App Roadmap / Changelog Voting", "desc": "Public roadmap where customers can vote on upcoming features.", "source": "Management", "segment": "Mid-Market", "requests": 69, "impact": 8.3, "bizval": 6.6, "revenue": 28835, "strategic": 4.6, "pain": 5.7, "effort": 7.2, "cost": 8301, "risk": 9.5, "confidence": 0.9, "reach": 3475, "rice": 486.5, "moscow": "Could Have", "kano": "Indifferent", "sentiment": 0.73, "demand": 2.4, "aiscore": 37.675, "final": 38.1, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Backlog"}, {"id": "FR-094", "name": "Custom Data Validation Rules", "desc": "Let admins define validation rules for data entry fields.", "source": "Management", "segment": "SMB", "requests": 393, "impact": 4.1, "bizval": 10, "revenue": 123372, "strategic": 6, "pain": 4.5, "effort": 1.5, "cost": 1953, "risk": 2.9, "confidence": 0.7, "reach": 448, "rice": 131.7, "moscow": "Should Have", "kano": "Performance", "sentiment": -0.01, "demand": 8.9, "aiscore": 59.775, "final": 50.6, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "Approved"}, {"id": "FR-095", "name": "AI-Powered Duplicate Detection", "desc": "Automatically detect and merge duplicate records.", "source": "Customer", "segment": "Enterprise", "requests": 223, "impact": 3.9, "bizval": 4.9, "revenue": 96886, "strategic": 8.1, "pain": 4.9, "effort": 10.2, "cost": 15126, "risk": 3.6, "confidence": 0.8, "reach": 4180, "rice": 534.4, "moscow": "Could Have", "kano": "Delighter", "sentiment": 0.1, "demand": 8.4, "aiscore": 54.95, "final": 41.4, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Under Review"}, {"id": "FR-096", "name": "Multi-Tenant Architecture Support", "desc": "Architecture change to support isolated multi-tenant customers.", "source": "Sales Team", "segment": "Mid-Market", "requests": 194, "impact": 8.6, "bizval": 5.4, "revenue": 247139, "strategic": 4.9, "pain": 3.2, "effort": 14.9, "cost": 19533, "risk": 2.2, "confidence": 0.7, "reach": 3930, "rice": 332.3, "moscow": "Could Have", "kano": "Performance", "sentiment": -0.7, "demand": 9, "aiscore": 44.4, "final": 35.7, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Approved"}, {"id": "FR-097", "name": "Customer Loyalty / Referral Program", "desc": "In-app referral tracking and reward system.", "source": "Management", "segment": "SMB", "requests": 204, "impact": 9.9, "bizval": 8.2, "revenue": 79442, "strategic": 6.7, "pain": 6.1, "effort": 12.7, "cost": 17792, "risk": 8.3, "confidence": 0.7, "reach": 2763, "rice": 332.0, "moscow": "Could Have", "kano": "Indifferent", "sentiment": 0.96, "demand": 6.3, "aiscore": 56.7, "final": 47.6, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Backlog"}, {"id": "FR-098", "name": "Advanced Caching Layer", "desc": "Backend caching improvements to reduce API latency.", "source": "Competitor Research", "segment": "Startup", "requests": 338, "impact": 8.5, "bizval": 8.4, "revenue": 152423, "strategic": 3.8, "pain": 2.4, "effort": 12.1, "cost": 17375, "risk": 8.6, "confidence": 0.6, "reach": 2034, "rice": 58.5, "moscow": "Could Have", "kano": "Basic", "sentiment": 0.9, "demand": 2, "aiscore": 33.75, "final": 35.2, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "In Development"}, {"id": "FR-099", "name": "In-App Help Center Search", "desc": "Searchable knowledge base embedded inside the product.", "source": "Management", "segment": "Mid-Market", "requests": 80, "impact": 5.9, "bizval": 4.4, "revenue": 132548, "strategic": 8.2, "pain": 9.4, "effort": 21.1, "cost": 20319, "risk": 6, "confidence": 1, "reach": 3968, "rice": 340.4, "moscow": "Could Have", "kano": "Performance", "sentiment": -0.37, "demand": 2.6, "aiscore": 42.925, "final": 32.7, "decision": "Deferred - Backlog", "quarter": "Q3 (Later)", "status": "Backlog"}, {"id": "FR-100", "name": "Custom SSO per Enterprise Domain", "desc": "Domain-based auto-routing to the correct SSO provider.", "source": "Management", "segment": "Startup", "requests": 315, "impact": 6.4, "bizval": 9.7, "revenue": 74139, "strategic": 6.5, "pain": 3.8, "effort": 23.4, "cost": 28173, "risk": 7.2, "confidence": 0.8, "reach": 2647, "rice": 153.8, "moscow": "Should Have", "kano": "Basic", "sentiment": 0.12, "demand": 9.4, "aiscore": 56.6, "final": 48.9, "decision": "Needs Further Research", "quarter": "Q2 (Next)", "status": "Approved"}, {"id": "FR-101", "name": "AI Churn Prediction Alerts", "desc": "Proactively alert CS teams about at-risk accounts.", "source": "Sales Team", "segment": "Individual/Freemium", "requests": 349, "impact": 6.8, "bizval": 9.3, "revenue": 104424, "strategic": 8.5, "pain": 9.6, "effort": 19.5, "cost": 23341, "risk": 1.7, "confidence": 0.8, "reach": 2150, "rice": 209.0, "moscow": "Should Have", "kano": "Delighter", "sentiment": -0.57, "demand": 8.5, "aiscore": 68.675, "final": 53.5, "decision": "Approved - Next Quarter", "quarter": "Q2 (Next)", "status": "Backlog"}];
+let filtered = RAW.slice();
+let sortKey = 'final';
+let sortDir = -1;
+
+const moscowPill = c => c==='Must Have' ? 'pill-must' : c==='Should Have' ? 'pill-should' : c==='Could Have' ? 'pill-could' : 'pill-wont';
+const decisionPill = d => {
+  if(d.includes('Build Now')) return 'pill-approved';
+  if(d.includes('Next Quarter')) return 'pill-next';
+  if(d.includes('Research')) return 'pill-review';
+  if(d.includes('Deferred')) return 'pill-deferred';
+  return 'pill-rejected';
+};
+
+function fmtMoney(n){ return '$' + Math.round(n).toLocaleString(); }
+
+function populateFilters(){
+  const segs = [...new Set(RAW.map(r=>r.segment))].sort();
+  const srcs = [...new Set(RAW.map(r=>r.source))].sort();
+  const mosc = ['Must Have','Should Have','Could Have',"Won't Have (Now)"];
+  const fill = (id, arr) => {
+    const sel = document.getElementById(id);
+    arr.forEach(v=>{ const o=document.createElement('option'); o.value=v; o.textContent=v; sel.appendChild(o); });
+  };
+  fill('fSegment', segs); fill('fSource', srcs); fill('fMoscow', mosc);
+}
+
+function applyFilters(){
+  const seg = document.getElementById('fSegment').value;
+  const src = document.getElementById('fSource').value;
+  const mos = document.getElementById('fMoscow').value;
+  const q = document.getElementById('fSearch').value.trim().toLowerCase();
+  filtered = RAW.filter(r =>
+    (!seg || r.segment===seg) &&
+    (!src || r.source===src) &&
+    (!mos || r.moscow===mos) &&
+    (!q || r.name.toLowerCase().includes(q) || r.desc.toLowerCase().includes(q))
+  );
+  document.getElementById('filterCount').textContent = filtered.length + ' of ' + RAW.length + ' features shown';
+  renderAll();
+}
+
+function resetFilters(){
+  document.getElementById('fSegment').value='';
+  document.getElementById('fSource').value='';
+  document.getElementById('fMoscow').value='';
+  document.getElementById('fSearch').value='';
+  applyFilters();
+}
+
+['fSegment','fSource','fMoscow'].forEach(id=>document.getElementById(id).addEventListener('change', applyFilters));
+document.getElementById('fSearch').addEventListener('input', applyFilters);
+
+function renderKPIs(){
+  const total = filtered.length;
+  const must = filtered.filter(r=>r.moscow==='Must Have').length;
+  const avgRice = total ? (filtered.reduce((a,r)=>a+r.rice,0)/total) : 0;
+  const avgFinal = total ? (filtered.reduce((a,r)=>a+parseFloat(r.final),0)/total) : 0;
+  const revenue = filtered.reduce((a,r)=>a+r.revenue,0);
+  const quickWins = filtered.filter(r=>r.impact>=7 && r.effort<=8).length;
+
+  const kpis = [
+    {label:'Total feature requests', value: total, delta:'across 8 request sources'},
+    {label:'Must-have features', value: must, delta:'ready for Q1 build'},
+    {label:'Avg. RICE score', value: avgRice.toFixed(1), delta:'reach \u00d7 impact \u00d7 confidence / effort'},
+    {label:'Avg. final priority score', value: avgFinal.toFixed(1)+' / 100', delta:'AI + RICE + business value blend'},
+    {label:'Revenue opportunity', value: fmtMoney(revenue), delta: quickWins + ' quick-win features in view'},
+  ];
+  document.getElementById('kpiGrid').innerHTML = kpis.map(k => `
+    <div class="kpi">
+      <div class="label">${k.label}</div>
+      <div class="value">${k.value}</div>
+      <div class="delta">${k.delta}</div>
+    </div>`).join('');
+}
+
+let charts = {};
+function destroyChart(key){ if(charts[key]){ charts[key].destroy(); } }
+
+function renderMatrix(){
+  destroyChart('matrix');
+  const colorMap = {'Must Have':'#B91C1C','Should Have':'#B45309','Could Have':'#4F46E5',"Won't Have (Now)":'#9AA0AE'};
+  const points = filtered.map(r=>({x:r.effort, y:r.impact, r: Math.max(4, Math.min(22, r.requests/25)), label:r.name, cat:r.moscow}));
+  const ctx = document.getElementById('matrixChart');
+  charts.matrix = new Chart(ctx, {
+    type:'bubble',
+    data:{ datasets:[{
+      data: points,
+      backgroundColor: points.map(p=>colorMap[p.cat]+'B3'),
+      borderColor: points.map(p=>colorMap[p.cat]),
+      borderWidth:1
+    }]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      layout:{padding:20},
+      scales:{
+        x:{ title:{display:true, text:'Development effort (person-weeks)'}, min:0 },
+        y:{ title:{display:true, text:'Customer impact score (1-10)'}, min:0, max:11 }
+      },
+      plugins:{
+        legend:{display:false},
+        tooltip:{ callbacks:{ label: c => `${c.raw.label} \u00b7 effort ${c.raw.x}, impact ${c.raw.y}` } }
+      }
+    }
+  });
+}
+
+function renderRice(){
+  destroyChart('rice');
+  const top = filtered.slice().sort((a,b)=>b.rice-a.rice).slice(0,15).reverse();
+  charts.rice = new Chart(document.getElementById('riceChart'), {
+    type:'bar',
+    data:{
+      labels: top.map(r=>r.name),
+      datasets:[{ data: top.map(r=>r.rice), backgroundColor:'#4F46E5', borderRadius:4, maxBarThickness:16 }]
+    },
+    options:{
+      indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{ x:{title:{display:true,text:'RICE score'}}, y:{ticks:{autoSkip:false, font:{size:10.5}}} }
+    }
+  });
+}
+
+function renderAiVsFinal(){
+  destroyChart('aivf');
+  const top = filtered.slice().sort((a,b)=>b.final-a.final).slice(0,10);
+  charts.aivf = new Chart(document.getElementById('aiVsFinalChart'), {
+    type:'bar',
+    data:{
+      labels: top.map(r=>r.name.length>18? r.name.slice(0,16)+'\u2026' : r.name),
+      datasets:[
+        {label:'AI priority score', data: top.map(r=>r.aiscore), backgroundColor:'#0D9488', borderRadius:4, maxBarThickness:14},
+        {label:'Final priority score', data: top.map(r=>r.final), backgroundColor:'#4F46E5', borderRadius:4, maxBarThickness:14}
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{ x:{ticks:{font:{size:10}}}, y:{title:{display:true,text:'Score (0-100)'}, max:100} }
+    }
+  });
+  const legendHtml = `<div style="display:flex;gap:16px;font-size:12px;color:var(--ink-2);margin-top:8px;">
+    <span><span style="display:inline-block;width:10px;height:10px;background:#0D9488;border-radius:2px;margin-right:5px;"></span>AI priority score</span>
+    <span><span style="display:inline-block;width:10px;height:10px;background:#4F46E5;border-radius:2px;margin-right:5px;"></span>Final priority score</span>
+  </div>`;
+  document.getElementById('aiVsFinalChart').insertAdjacentHTML('afterend', legendHtml);
+}
+
+function countBy(arr, key){
+  const m = {};
+  arr.forEach(r=>{ m[r[key]] = (m[r[key]]||0)+1; });
+  return m;
+}
+
+function renderDoughnut(canvasId, chartKey, arr, key, palette){
+  destroyChart(chartKey);
+  const m = countBy(arr, key);
+  const labels = Object.keys(m);
+  const values = Object.values(m);
+  charts[chartKey] = new Chart(document.getElementById(canvasId), {
+    type:'doughnut',
+    data:{ labels, datasets:[{ data: values, backgroundColor: labels.map((_,i)=>palette[i%palette.length]), borderColor:'#fff', borderWidth:2 }]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{ boxWidth:10, font:{size:10.5} } } } }
+  });
+}
+
+function renderSentiment(){
+  destroyChart('sent');
+  const buckets = [-1,-0.6,-0.2,0.2,0.6,1];
+  const bucketLabels = ['Negative','Mixed-neg','Neutral','Mixed-pos','Positive'];
+  const counts = [0,0,0,0,0];
+  filtered.forEach(r=>{
+    const s = r.sentiment;
+    if(s < -0.6) counts[0]++;
+    else if(s < -0.2) counts[1]++;
+    else if(s < 0.2) counts[2]++;
+    else if(s < 0.6) counts[3]++;
+    else counts[4]++;
+  });
+  charts.sent = new Chart(document.getElementById('sentimentChart'), {
+    type:'bar',
+    data:{ labels: bucketLabels, datasets:[{ data: counts, backgroundColor:['#B91C1C','#E88D8D','#9AA0AE','#8FD0C5','#0D9488'], borderRadius:4 }]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ y:{title:{display:true,text:'Feature count'}} } }
+  });
+}
+
+function scoreBarCell(val){
+  const pct = Math.max(0, Math.min(100, val));
+  return `<div class="score-bar"><div class="track"><div class="fill" style="width:${pct}%"></div></div><span class="num">${val}</span></div>`;
+}
+
+function renderTable(){
+  const sorted = filtered.slice().sort((a,b)=>{
+    let av=a[sortKey], bv=b[sortKey];
+    if(typeof av === 'string'){ av=av.toLowerCase(); bv=bv.toLowerCase(); return sortDir*av.localeCompare(bv); }
+    return sortDir*(av-bv);
+  });
+  document.getElementById('rankBody').innerHTML = sorted.map(r => `
+    <tr>
+      <td class="feat-id mono">${r.id}</td>
+      <td><div class="feat-name">${r.name}</div></td>
+      <td>${r.segment}</td>
+      <td class="mono">${r.requests}</td>
+      <td class="mono">${r.rice}</td>
+      <td>${scoreBarCell(r.aiscore)}</td>
+      <td>${scoreBarCell(r.final)}</td>
+      <td><span class="pill ${moscowPill(r.moscow)}">${r.moscow}</span></td>
+      <td>${r.kano}</td>
+      <td><span class="pill ${decisionPill(r.decision)}">${r.decision}</span></td>
+      <td>${r.quarter}</td>
+    </tr>`).join('');
+
+  document.querySelectorAll('#rankTable thead th').forEach(th=>{
+    th.classList.toggle('sorted', th.dataset.key===sortKey);
+  });
+}
+
+document.querySelectorAll('#rankTable thead th').forEach(th=>{
+  th.addEventListener('click', ()=>{
+    const key = th.dataset.key;
+    if(sortKey===key){ sortDir*=-1; } else { sortKey=key; sortDir = -1; }
+    renderTable();
+  });
+});
+
+function renderRoadmap(){
+  const cols = {
+    'Q1 (Now)': 'colQ1', 'Q2 (Next)': 'colQ2', 'Q3 (Later)': 'colQ3', 'Backlog': 'colQ4'
+  };
+  const counters = {'Q1 (Now)':'cntQ1','Q2 (Next)':'cntQ2','Q3 (Later)':'cntQ3','Backlog':'cntQ4'};
+  Object.values(cols).forEach(id=>document.getElementById(id).innerHTML='');
+  Object.keys(cols).forEach(q=>{
+    const items = filtered.filter(r=>r.quarter===q).sort((a,b)=>b.final-a.final);
+    document.getElementById(counters[q]).textContent = items.length;
+    document.getElementById(cols[q]).innerHTML = items.map(r=>`
+      <div class="rm-item">
+        <div class="t">${r.name}</div>
+        <div class="s">${r.segment} \u00b7 final score ${r.final} \u00b7 ${r.moscow}</div>
+      </div>`).join('') || '<div class="rm-item s" style="color:var(--ink-3);">No features in this stage for the current filter.</div>';
+  });
+}
+
+function renderAll(){
+  renderKPIs();
+  renderMatrix();
+  renderRice();
+  renderAiVsFinal();
+  renderDoughnut('sourceChart', 'source', filtered, 'source', ['#4F46E5','#0D9488','#B45309','#B91C1C','#7C3AED','#0EA5A4','#DB2777','#64748B']);
+  renderDoughnut('moscowChart', 'moscow', filtered, 'moscow', ['#B91C1C','#B45309','#4F46E5','#9AA0AE']);
+  renderSentiment();
+  renderTable();
+  renderRoadmap();
+}
+
+populateFilters();
+applyFilters();
+</script>
+</body>
+</html>
